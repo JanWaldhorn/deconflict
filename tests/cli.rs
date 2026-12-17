@@ -25,6 +25,56 @@ fn scan(config: &Path, root: &Path, no_cache: bool) -> std::process::Output {
 }
 
 #[test]
+fn cli_help_explains_scan_and_worker_options() {
+    let scan_help = Command::new(env!("CARGO_BIN_EXE_deconflict"))
+        .args(["scan", "--help"])
+        .output()
+        .unwrap();
+    assert!(scan_help.status.success());
+    let scan_help = String::from_utf8_lossy(&scan_help.stdout);
+    for expected in [
+        "Do not read or write the analysis cache",
+        "Recompute cached analysis results",
+        "Show live scan progress",
+        "Hide live scan progress",
+        "Use this configuration file",
+    ] {
+        assert!(
+            scan_help.contains(expected),
+            "missing {expected:?} in {scan_help}"
+        );
+    }
+
+    let root_help = Command::new(env!("CARGO_BIN_EXE_deconflict"))
+        .arg("--help")
+        .output()
+        .unwrap();
+    assert!(root_help.status.success());
+    let root_help = String::from_utf8_lossy(&root_help.stdout);
+    assert!(root_help.contains("Override the scanner worker count"));
+    assert!(root_help.contains("Override the maximum queued scan tasks"));
+}
+
+#[test]
+fn config_tools_reports_the_audio_playback_role() {
+    let temp = tempfile::tempdir().unwrap();
+    let config = temp.path().join("config.toml");
+    fs::write(&config, "").unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_deconflict"))
+        .arg("--config")
+        .arg(config)
+        .args(["config", "tools"])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    assert!(
+        String::from_utf8_lossy(&output.stdout).contains("audio: audio_player:"),
+        "stdout: {}",
+        String::from_utf8_lossy(&output.stdout)
+    );
+}
+
+#[test]
 fn scan_saves_and_reuses_file_count_estimate() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().join("scan");

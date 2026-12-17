@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- TUI file details show the complete selected filename; long conflict filenames retain their distinctive ending in the files list.
+- TUI main, files, details and images panes show the selected conflict path in their border titles.
+- Scan, setup and tool-configuration output list installed tool alternatives and the `[tools]` setting to select them.
+- Stable crate installs are documented for `cargo install` and `cargo binstall`; release binaries use target-specific names with Cargo Binstall metadata.
+
+### Changed
+- LibreOffice compare actions now open both documents without the unsupported `--compare` switch and are labeled as opening both files.
+
+### Fixed
+- TUI details show the exact command when launching a GUI application.
+
 ## [0.3.0-rc.8] - 2026-12-04
 
 ### Added

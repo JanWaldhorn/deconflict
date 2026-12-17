@@ -935,7 +935,21 @@ impl App {
                     self.tab = Tab::Details;
                     self.show_config = false;
                     self.detail_scroll[Tab::Details.index()] = 0;
-                    self.diff_text = Some(format!("launching: {}\n", action.label));
+                    let mut details = format!(
+                        "launching: {}\n{}",
+                        action.label,
+                        commands
+                            .iter()
+                            .map(|command| format!("$ {}", command_display(command)))
+                            .collect::<Vec<_>>()
+                            .join("\n")
+                    );
+                    if action.label == "open both in LibreOffice" {
+                        details.push_str(
+                            "\nLibreOffice compare mode is not exposed as a documented CLI option; use Tools > Compare Document in the opened document.",
+                        );
+                    }
+                    self.diff_text = Some(details);
                     self.pending_tool = Some((base, commands));
                     self.push_log(format!("launching: {}", action.label));
                 }
@@ -956,16 +970,7 @@ impl App {
                     .stdout(Stdio::null())
                     .stderr(Stdio::null());
                 match process.spawn() {
-                    Ok(_) => lines.push(format!(
-                        "launched: {} {}",
-                        command.program.display(),
-                        command
-                            .args
-                            .iter()
-                            .map(|arg| arg.to_string_lossy())
-                            .collect::<Vec<_>>()
-                            .join(" ")
-                    )),
+                    Ok(_) => lines.push(format!("launched: {}", command_display(command))),
                     Err(error) => lines.push(format!("tool failed: {error}")),
                 }
                 continue;
@@ -973,16 +978,7 @@ impl App {
             if command.mode == ToolMode::PlainTerminal {
                 match process.output() {
                     Ok(output) => {
-                        lines.push(format!(
-                            "$ {} {}",
-                            command.program.display(),
-                            command
-                                .args
-                                .iter()
-                                .map(|arg| arg.to_string_lossy())
-                                .collect::<Vec<_>>()
-                                .join(" ")
-                        ));
+                        lines.push(format!("$ {}", command_display(command)));
                         let stdout = String::from_utf8_lossy(&output.stdout);
                         if !stdout.trim().is_empty() {
                             lines.extend(stdout.lines().map(str::to_string));
@@ -1042,6 +1038,18 @@ impl App {
         let analysis = entry.analysis.as_ref()?.as_ref().ok()?.analysis.clone();
         recommendation_label(&analysis, &recommend(&analysis, analysis.kind == "text")?)
     }
+}
+
+fn command_display(command: &ToolCommand) -> String {
+    std::iter::once(command.program.display().to_string())
+        .chain(
+            command
+                .args
+                .iter()
+                .map(|arg| arg.to_string_lossy().into_owned()),
+        )
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 fn has_pending_work(scan_complete: bool, analysis_complete: bool) -> bool {
@@ -1224,6 +1232,19 @@ mod tests {
         app.tab = Tab::Files;
         app.auto_focus_first_group(2);
         assert_eq!(app.tab, Tab::Files);
+    }
+
+    #[test]
+    fn command_display_includes_gui_program_and_arguments() {
+        let command = ToolCommand {
+            program: "/usr/bin/soffice".into(),
+            args: vec!["base.docx".into(), "copy.docx".into()],
+            mode: ToolMode::Gui,
+        };
+        assert_eq!(
+            command_display(&command),
+            "/usr/bin/soffice base.docx copy.docx"
+        );
     }
 
     #[test]

@@ -286,7 +286,7 @@ fn files_text(app: &App, session: &Session) -> String {
         };
     };
     let analysis = &stamped.analysis;
-    let mut lines = vec![format!("path: {}", group_path(entry))];
+    let mut lines = Vec::new();
     for (index, file) in files(analysis).iter().enumerate() {
         lines.push(format!("#{index} {}", file.path.display()));
         for (label, value, _) in file_relations(analysis, index) {
@@ -310,7 +310,7 @@ fn images_text(app: &App, session: &Session) -> String {
     let Some(entry) = app.selected_entry(session) else {
         return "no conflict selected".into();
     };
-    let mut lines = vec![format!("path: {}", group_path(entry))];
+    let mut lines = Vec::new();
     if let Some(stamped) = entry
         .analysis
         .as_ref()
@@ -660,7 +660,8 @@ fn draw_group_detail(
         Tab::Errors => draw_errors(frame, app, session, vertical[1]),
         Tab::Help => draw_help(frame, app, vertical[1]),
         Tab::Images => {
-            let block = Block::default().borders(Borders::ALL).title(" images ");
+            let title = group_tab_title("images", entry);
+            let block = Block::default().borders(Borders::ALL).title(title);
             let inner = block.inner(vertical[1]);
             frame.render_widget(block, vertical[1]);
             app.image_area = Some(inner);
@@ -685,7 +686,11 @@ fn draw_group_detail(
                 .lines()
                 .map(|line| Line::from(line.to_string()))
                 .collect::<Vec<_>>();
-            let title = format!(" {} ", app.tab.title());
+            let title = if app.tab == Tab::Details {
+                group_tab_title("details", entry)
+            } else {
+                format!(" {} ", app.tab.title())
+            };
             render_scrolled_lines(
                 frame,
                 app,
@@ -724,24 +729,18 @@ fn tab_rects(area: Rect, tabs: &[Tab], label_width: usize) -> Vec<(Rect, Tab)> {
         .collect()
 }
 
-fn group_path(entry: &super::session::GroupEntry) -> String {
-    entry
-        .group
-        .base
-        .parent()
-        .unwrap_or(&entry.group.base)
-        .display()
-        .to_string()
+fn group_tab_title(tab: &str, entry: Option<&super::session::GroupEntry>) -> String {
+    match entry {
+        Some(entry) => format!(" {tab} - {} ", entry.group.base.display()),
+        None => format!(" {tab} "),
+    }
 }
 
 fn main_lines(app: &App, session: &Session) -> Vec<Line<'static>> {
     let Some(entry) = app.selected_entry(session) else {
         return vec![Line::from("no conflict selected")];
     };
-    let mut lines = vec![Line::from(Span::styled(
-        format!("path: {}", group_path(entry)),
-        Style::default().add_modifier(Modifier::BOLD),
-    ))];
+    let mut lines = Vec::new();
     let Some(stamped) = entry
         .analysis
         .as_ref()
@@ -784,15 +783,8 @@ fn main_lines(app: &App, session: &Session) -> Vec<Line<'static>> {
 
 fn draw_main(frame: &mut Frame, app: &mut App, session: &Session, area: Rect) {
     let lines = main_lines(app, session);
-    render_scrolled_lines(
-        frame,
-        app,
-        ScrollTarget::Detail,
-        area,
-        " main ",
-        lines,
-        false,
-    );
+    let title = group_tab_title("main", app.selected_entry(session));
+    render_scrolled_lines(frame, app, ScrollTarget::Detail, area, &title, lines, false);
 }
 
 fn files(analysis: &deconflict_core::analysis::GroupAnalysis) -> Vec<&FileInfo> {
@@ -835,7 +827,8 @@ fn draw_files(frame: &mut Frame, app: &mut App, session: &Session, area: Rect) {
         Constraint::Length(detail_height),
     ])
     .split(area);
-    let block = Block::default().borders(Borders::ALL).title(" files ");
+    let title = group_tab_title("files", app.selected_entry(session));
+    let block = Block::default().borders(Borders::ALL).title(title.clone());
     let outer = block.inner(panes[0]);
     frame.render_widget(block, panes[0]);
     app.files_area = area;
@@ -848,7 +841,7 @@ fn draw_files(frame: &mut Frame, app: &mut App, session: &Session, area: Rect) {
             app,
             ScrollTarget::Detail,
             panes[0],
-            " files ",
+            &title,
             vec![Line::from("no conflict selected")],
             false,
         );
@@ -865,7 +858,7 @@ fn draw_files(frame: &mut Frame, app: &mut App, session: &Session, area: Rect) {
             app,
             ScrollTarget::Detail,
             panes[0],
-            " files ",
+            &title,
             vec![Line::from("analysis in progress…")],
             false,
         );
@@ -927,7 +920,7 @@ fn draw_files(frame: &mut Frame, app: &mut App, session: &Session, area: Rect) {
             Row::new(vec![
                 styled_cell(format!("#{index}"), CellTone::Bold, selected),
                 styled_cell(
-                    truncate(
+                    truncate_filename(
                         &name,
                         table_area.width.saturating_sub(3 + size_width + 17 + 10) as usize,
                     ),
@@ -987,6 +980,15 @@ fn draw_file_detail(
         return;
     };
     let mut lines = Vec::new();
+    let filename = file
+        .path
+        .file_name()
+        .unwrap_or_else(|| file.path.as_os_str())
+        .to_string_lossy();
+    lines.push(Line::from(Span::styled(
+        format!("filename: {filename}"),
+        Style::default().add_modifier(Modifier::BOLD),
+    )));
     if app.selected_file == 0 && analysis.base.is_some() {
         lines.push(Line::from(Span::styled(
             "select a copy to compare with #0 (base)",
@@ -1050,7 +1052,7 @@ fn draw_file_detail(
         area,
         " file detail ",
         lines,
-        false,
+        true,
     );
 }
 
@@ -1383,6 +1385,25 @@ fn truncate(value: &str, width: usize) -> String {
     result
 }
 
+fn truncate_filename(value: &str, width: usize) -> String {
+    let chars: Vec<char> = value.chars().collect();
+    if chars.len() <= width {
+        return value.to_string();
+    }
+    if width == 0 {
+        return String::new();
+    }
+    if width == 1 {
+        return "…".into();
+    }
+    let prefix = width.saturating_sub(1) / 3;
+    let suffix = width.saturating_sub(1) - prefix;
+    let mut result: String = chars[..prefix].iter().collect();
+    result.push('…');
+    result.extend(chars[chars.len() - suffix..].iter());
+    result
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1411,6 +1432,16 @@ mod tests {
         assert_eq!(truncate("abcdef", 4), "abc…");
         assert_eq!(truncate("abc", 10), "abc");
         assert_eq!(truncate("abc", 0), "");
+    }
+
+    #[test]
+    fn filename_truncation_preserves_the_distinctive_ending() {
+        let first = truncate_filename("conflict-copy-one.txt", 12);
+        let second = truncate_filename("conflict-copy-two.txt", 12);
+        assert_ne!(first, second);
+        assert!(first.ends_with("one.txt"));
+        assert_eq!(truncate_filename("abcdef", 1), "…");
+        assert_eq!(truncate_filename("abcdef", 0), "");
     }
 
     #[test]

@@ -592,6 +592,46 @@ fn tui_files_tab_shows_selected_file_relations() {
     windows,
     ignore = "Windows ConPTY produces no PTY output in this harness"
 )]
+fn tui_titles_selected_conflict_and_shows_full_filename() {
+    let _serial = serial();
+    let fixture = Fixture::new();
+    let old_copy = fixture.root.join("note (conflicted copy 2026-01-01).txt");
+    let copy_name = "note (conflicted copy 2026-01-01 123456).txt";
+    fs::rename(old_copy, fixture.root.join(copy_name)).expect("rename conflict");
+    let base_path = fixture.root.join("note.txt").display().to_string();
+    let main_title = format!("main - {base_path}");
+    let files_title = format!("files - {base_path}");
+    let main_expected = [main_title.as_str(), "(b) keep both"];
+    let files_expected = [files_title.as_str(), "123456).txt"];
+    let detail_expected = ["filename: note (conflicted copy 2026-01-01 123456).txt"];
+    let output = run_pty_stages(
+        &fixture.command_args(),
+        &[
+            (&main_expected, b"\t"),
+            (&files_expected, b"\x1b[B"),
+            (&detail_expected, b"\x03"),
+        ],
+    );
+    assert!(
+        contains_text(
+            &output,
+            "filename: note (conflicted copy 2026-01-01 123456).txt"
+        ),
+        "output:\n{output}"
+    );
+    assert_eq!(
+        fs::read_to_string(fixture.root.join("note.txt")).expect("base"),
+        "shared\nbase\n"
+    );
+    assert!(fixture.root.join(copy_name).exists());
+    drop(fixture.temp);
+}
+
+#[test]
+#[cfg_attr(
+    windows,
+    ignore = "Windows ConPTY produces no PTY output in this harness"
+)]
 fn tui_arrow_keys_switch_tabs() {
     let _serial = serial();
     let fixture = Fixture::new();
@@ -648,12 +688,27 @@ fn tui_file_detail_shows_analysis_findings() {
 fn tui_tool_launch_switches_to_details() {
     let _serial = serial();
     let fixture = Fixture::with_diff_tool();
+    let tool = std::env::current_exe()
+        .expect("current exe")
+        .display()
+        .to_string()
+        .replace('\\', "/");
+    let base = fixture.root.join("note.txt").display().to_string();
+    let copy = fixture
+        .root
+        .join("note (conflicted copy 2026-01-01).txt")
+        .display()
+        .to_string();
+    let command = format!("$ {tool} {copy} {base}");
     let output = run_pty_stages(
         &fixture.command_args(),
         &[
             (&["conflicts:1", "(b) keep both"], b"m\t"),
             (&["(x) external diff"], b"x"),
-            (&[" details ", "launching: external diff"], b"\x03"),
+            (
+                &[" details ", "launching: external diff", &command],
+                b"\x03",
+            ),
         ],
     );
     assert!(

@@ -226,10 +226,15 @@ fn add_file_actions(
         };
         if has_sibling {
             if let Some(tool_name) = tool_name {
+                let label = if tools.get(tool_name).is_some_and(is_libreoffice) {
+                    "open both in LibreOffice"
+                } else {
+                    "diff"
+                };
                 add_tool(
                     actions,
                     "d",
-                    "diff",
+                    label,
                     ToolOperation::Diff,
                     tool_name.into(),
                     tools,
@@ -260,6 +265,45 @@ fn add_file_actions(
             tools,
         );
     }
+}
+
+fn is_libreoffice(path: &Path) -> bool {
+    path.file_name()
+        .map(|name| name.to_string_lossy().to_ascii_lowercase())
+        .is_some_and(|name| {
+            matches!(
+                name.as_str(),
+                "soffice" | "soffice.exe" | "libreoffice" | "libreoffice.exe"
+            )
+        })
+}
+
+fn is_vscode(path: &Path) -> bool {
+    path.file_name()
+        .map(|name| name.to_string_lossy().to_ascii_lowercase())
+        .is_some_and(|name| {
+            matches!(
+                name.as_str(),
+                "code"
+                    | "code.exe"
+                    | "code.cmd"
+                    | "code-insiders"
+                    | "code-insiders.exe"
+                    | "code-insiders.cmd"
+                    | "codium"
+                    | "codium.exe"
+                    | "codium.cmd"
+                    | "codium-insiders"
+                    | "codium-insiders.exe"
+                    | "codium-insiders.cmd"
+            )
+        })
+}
+
+fn is_gio(path: &Path) -> bool {
+    path.file_name()
+        .map(|name| name.to_string_lossy().to_ascii_lowercase())
+        .is_some_and(|name| matches!(name.as_str(), "gio" | "gio.exe"))
 }
 
 fn action(key: &str, label: &str, kind: ActionKind, mode: Option<ToolMode>) -> ActionDescriptor {
@@ -450,14 +494,17 @@ pub fn commands_for(
                     args.push(sibling.as_os_str().to_os_string());
                 }
             }
+            if is_gio(&program) {
+                args.insert(0, "open".into());
+            }
             commands.push(tool_command(&program, mode, args));
         }
         ToolOperation::View => {
-            commands.push(tool_command(
-                &program,
-                mode,
-                [target.as_os_str().to_os_string()],
-            ));
+            let mut args = vec![target.as_os_str().to_os_string()];
+            if is_gio(&program) {
+                args.insert(0, "open".into());
+            }
+            commands.push(tool_command(&program, mode, args));
         }
         ToolOperation::Edit if matches!(analysis.kind.as_str(), "text" | "other" | "office") => {
             let mut args = vec![target.as_os_str().to_os_string()];
@@ -473,27 +520,36 @@ pub fn commands_for(
         )),
         ToolOperation::Diff if matches!(analysis.kind.as_str(), "text" | "other") => {
             if let Some(sibling) = sibling {
-                commands.push(tool_command(
-                    &program,
-                    mode,
-                    [
+                let args = if is_vscode(&program) {
+                    vec![
+                        "--diff".into(),
                         sibling.as_os_str().to_os_string(),
                         target.as_os_str().to_os_string(),
-                    ],
-                ));
+                    ]
+                } else {
+                    vec![
+                        sibling.as_os_str().to_os_string(),
+                        target.as_os_str().to_os_string(),
+                    ]
+                };
+                commands.push(tool_command(&program, mode, args));
             }
         }
         ToolOperation::Diff if analysis.kind == "office" && tool_name != "exiftool" => {
             if let Some(sibling) = sibling {
-                commands.push(tool_command(
-                    &program,
-                    mode,
-                    [
+                let args = if is_libreoffice(&program) {
+                    vec![
+                        sibling.as_os_str().to_os_string(),
+                        target.as_os_str().to_os_string(),
+                    ]
+                } else {
+                    vec![
                         "--compare".into(),
                         target.as_os_str().to_os_string(),
                         sibling.as_os_str().to_os_string(),
-                    ],
-                ));
+                    ]
+                };
+                commands.push(tool_command(&program, mode, args));
             }
         }
         ToolOperation::Diff => {
@@ -923,6 +979,92 @@ mod tests {
 
         assert_eq!(commands.len(), 1);
         assert_eq!(commands[0].args, [copy.as_os_str().to_os_string()]);
+    }
+
+    #[test]
+    fn libreoffice_diff_opens_both_files_without_unsupported_compare_flag() {
+        let base = Path::new("/scan/base.docx");
+        let copy = Path::new("/scan/copy.docx");
+        let analysis = analysis("office", base, copy);
+        let temp = tempfile::tempdir().unwrap();
+        let office = temp.path().join(if cfg!(windows) {
+            "soffice.exe"
+        } else {
+            "soffice"
+        });
+        std::fs::copy(std::env::current_exe().unwrap(), &office).unwrap();
+        let tools = Tools {
+            found: HashMap::from([("office".into(), office)]),
+        };
+        let action = actions_for(&analysis, &Config::default(), &tools)
+            .into_iter()
+            .find(|action| action.key == "d")
+            .unwrap();
+        let commands = commands_for(&analysis, &action, &tools, None).unwrap();
+
+        assert_eq!(action.label, "open both in LibreOffice");
+        assert_eq!(commands.len(), 1);
+        assert_eq!(
+            commands[0].args,
+            [
+                base.as_os_str().to_os_string(),
+                copy.as_os_str().to_os_string()
+            ]
+        );
+    }
+
+    #[test]
+    fn vscode_diff_uses_its_required_diff_option() {
+        let base = Path::new("/scan/base.txt");
+        let copy = Path::new("/scan/copy.txt");
+        let analysis = analysis("text", base, copy);
+        let temp = tempfile::tempdir().unwrap();
+        let code = temp
+            .path()
+            .join(if cfg!(windows) { "code.exe" } else { "code" });
+        std::fs::copy(std::env::current_exe().unwrap(), &code).unwrap();
+        let tools = Tools {
+            found: HashMap::from([("diff".into(), code)]),
+        };
+        let action = actions_for(&analysis, &Config::default(), &tools)
+            .into_iter()
+            .find(|action| action.key == "g")
+            .unwrap();
+        let commands = commands_for(&analysis, &action, &tools, None).unwrap();
+
+        assert_eq!(
+            commands[0].args,
+            [
+                OsString::from("--diff"),
+                base.as_os_str().to_os_string(),
+                copy.as_os_str().to_os_string()
+            ]
+        );
+    }
+
+    #[test]
+    fn gio_view_action_includes_open_subcommand() {
+        let base = Path::new("/scan/base.jpg");
+        let copy = Path::new("/scan/copy.jpg");
+        let analysis = analysis("image", base, copy);
+        let temp = tempfile::tempdir().unwrap();
+        let gio = temp
+            .path()
+            .join(if cfg!(windows) { "gio.exe" } else { "gio" });
+        std::fs::copy(std::env::current_exe().unwrap(), &gio).unwrap();
+        let tools = Tools {
+            found: HashMap::from([("image_viewer".into(), gio)]),
+        };
+        let action = actions_for(&analysis, &Config::default(), &tools)
+            .into_iter()
+            .find(|action| action.key == "v")
+            .unwrap();
+        let commands = commands_for(&analysis, &action, &tools, None).unwrap();
+
+        assert_eq!(
+            commands[0].args,
+            ["open".into(), copy.as_os_str().to_os_string()]
+        );
     }
 
     #[test]

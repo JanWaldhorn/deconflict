@@ -5,8 +5,45 @@ use crate::{
     cli::{CacheCommands, Cli, Commands, ConfigCommands},
     cli_config::{default_config_path, general_backup, general_cache, load_config},
 };
-use deconflict_core::{cache::clean_cache, patterns::Patterns, tools};
+use deconflict_core::{cache::clean_cache, config::Config, patterns::Patterns, tools};
 use std::fs;
+
+fn detected_tools(config: &Config) -> tools::Tools {
+    let overrides = config
+        .tools
+        .iter()
+        .map(|(name, value)| (name.clone(), value.as_str().unwrap_or_default().to_string()))
+        .collect();
+    tools::detect(&overrides)
+}
+
+pub(super) fn print_tool_alternatives(config: &Config) {
+    let detected = detected_tools(config);
+    let mut alternatives = Vec::new();
+    for name in detected.names() {
+        let paths = detected.available_candidates(name);
+        if paths.len() < 2 {
+            continue;
+        }
+        alternatives.push((name, paths));
+    }
+    if alternatives.is_empty() {
+        return;
+    }
+
+    println!("\navailable tool alternatives:");
+    for (name, paths) in alternatives {
+        let current = paths[0].display().to_string();
+        println!("  {name}: selected {current}");
+        for path in paths.iter().skip(1) {
+            let value = toml::Value::String(path.to_string_lossy().into_owned());
+            println!(
+                "    alternative: {}  ([tools].{name} = {value})",
+                path.display()
+            );
+        }
+    }
+}
 
 pub(crate) fn run(mut cli: Cli) -> Result<(), String> {
     if cli.version {
@@ -74,12 +111,7 @@ pub(crate) fn run(mut cli: Cli) -> Result<(), String> {
             );
             println!("  backup dir:  {}", general_backup(&config).display());
             println!("  cache dir:   {}", general_cache(&config).display());
-            let overrides = config
-                .tools
-                .iter()
-                .map(|(name, value)| (name.clone(), value.as_str().unwrap_or_default().to_string()))
-                .collect();
-            let detected = tools::detect(&overrides);
+            let detected = detected_tools(&config);
             println!("\nexternal tools:");
             let mut missing = 0;
             for name in detected.names() {
@@ -92,22 +124,16 @@ pub(crate) fn run(mut cli: Cli) -> Result<(), String> {
                 }
             }
             println!("\n{missing} tool(s) missing.");
+            print_tool_alternatives(&config);
         }
         Commands::Config(args) => {
             let path = args.path.or_else(|| cli.config.clone());
             let (config, scan) = load_config(path.as_deref())?;
             if matches!(args.command, Some(ConfigCommands::Tools)) {
-                let overrides = config
-                    .tools
-                    .iter()
-                    .map(|(name, value)| {
-                        (name.clone(), value.as_str().unwrap_or_default().to_string())
-                    })
-                    .collect();
-                let detected = tools::detect(&overrides);
+                let detected = detected_tools(&config);
                 for kind in ["text", "other", "audio", "image", "video", "office", "kdbx"] {
                     let role = match kind {
-                        "audio" => "mp3_editor",
+                        "audio" => "audio_player",
                         "image" => "image_viewer",
                         "video" => "viewer",
                         "office" => "office",
@@ -119,6 +145,7 @@ pub(crate) fn run(mut cli: Cli) -> Result<(), String> {
                         None => println!("{kind}: {role}: missing"),
                     }
                 }
+                print_tool_alternatives(&config);
             } else {
                 println!(
                     "config file: {}",

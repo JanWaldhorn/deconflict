@@ -6,10 +6,34 @@ Interactive resolver for **“conflicted copy”-style sync conflict files**. Su
 - [pacman](https://wiki.archlinux.org/title/Pacman) `.pacnew/.pacsave/.pacorig`
 - [Syncthing](https://syncthing.net/) `.sync-conflict-*`
 
-The Rust implementation is the main application (version 0.3.0-rc.8). Pattern matching is generic, so custom formats can be added through config. Viewers, editors, diff tools and metadata extraction are optional; external tools are detected at runtime and never required.
+It's pattern-driven and generic, so custom formats can be added via the config.
+
+It is similar to the `pacdiff` for Arch's pacman package manager. In order to be helpful with other file formats and not just plain text, it supports several viewers, editors, diff tools, and also extracts metadata (images, audio, video) and also shows metadata diffs.
 
 ## Install
 
+### With `mise` from crates.io
+
+I prefer [`mise`](https://mise.jdx.dev) to install tools. It supports downloading tools from crates.io:
+
+```sh
+mise use -g rust cargo-binstall
+mise use -g cargo:ptandler/deconflict # install from github
+```
+
+### From crates.io
+
+Stable releases will be installable from crates.io (once it's published there):
+
+```sh
+cargo install deconflict   # compile from source
+cargo binstall deconflict  # install binary
+```
+
+`cargo binstall` downloads the matching binary from the GitHub Release when one is
+available; install `cargo-binstall` first if the `binstall` subcommand is missing.
+
+### From source
 ```sh
 git clone https://github.com/ptandler/deconflict.git
 cd deconflict
@@ -19,7 +43,9 @@ cargo install --path .        # or: cargo build --release
 
 ## Usage
 
-Run `deconflict init-config` once, edit `~/.config/deconflict/config.toml`, then resolve conflicts:
+- Run `deconflict init-config` once,
+- edit `~/.config/deconflict/config.toml`,
+- then resolve conflicts:
 
 ```sh
 deconflict                       # scan configured dirs, then interactive resolution/TUI
@@ -34,12 +60,12 @@ deconflict --help                # all commands and options
 
 ## TUI
 
-- `q` quits immediately; `Q` waits for a running scan (only shown while work is pending).
 - `h` opens keyboard shortcuts; Tab/Shift-Tab switch tabs.
 - Mouse clicks on tabs and action buttons are supported.
 - File tools are offered on the `files` tab and act on the selected file.
 - Images have an explicit `images` tab using the kitty graphics protocol when available.
 - Audio opens one file at a time; GUI players are preferred.
+- `q` quits immediately; `Q` waits for a running scan to complete.
 
 ## Resolution
 
@@ -48,6 +74,10 @@ For each conflict group choose base, a copy, keep both, skip, diff, view/edit, m
 ## Config
 
 `deconflict init-config` writes a documented template to `~/.config/deconflict/config.toml`. `[scan.default_dirs]` and `[scan.enabled_patterns]` are the usual starting points. `[file_types]` maps text, audio, image, video, office and kdbx files to view tools; `[tools]` contains external tool paths.
+
+The system default opener is preferred for audio, images, office documents and video,
+followed by installed specialized tools. `scan`, `setup`, and `config tools` show
+detected alternatives and the `[tools]` setting to select one.
 
 Built-in patterns: `nextcloud`, `pacman`, `syncthing` (enabled); `dpkg`, `rpm`, `windows-copy` (opt-in). Custom regex patterns go under `[[scan.patterns]]`.
 
@@ -84,3 +114,7 @@ Path handling uses `pathlib`-equivalent Rust APIs; external tool defaults are pe
 ## License
 
 MIT
+
+## Thanks
+
+This whole project was generated via opencode and I tried several free models. 🙏

@@ -416,3 +416,18 @@ Status: Ratatui frontend is implemented on the existing scanner/analysis/resolve
 - Core modules remain UI-free and reusable.
 - Config, commands and progress are separate concerns with explicit interfaces.
 - Tests for public behavior belong in `tests/`; private unit tests stay beside implementation.
+
+
+## Next improvements
+
+Status (2026-12-08): complete.
+
+- [x] Files details show the complete selected filename; long table names preserve their distinctive suffix.
+- [x] Main, files, details and images tab titles include the selected conflict path.
+- [x] GUI launch details show the exact command and arguments.
+- [x] LibreOffice comparison opens both documents and explains how to start comparison in Tools > Compare Document; removed the unsupported `--compare` argument.
+- [x] Tool discovery prefers system openers for audio, images, office documents and video, adds common alternatives, and prints installed alternatives with their `[tools]` overrides in scan/setup/config output.
+- [x] Added help text for previously undocumented CLI options.
+- [x] Prepared `cargo install` and `cargo binstall` publishing metadata, target-named release assets, package contents, and installation documentation.
+- Validation: 191 Rust tests, formatting, strict Clippy, release build, Cargo package verification, and executable contracts (7 passed, 1 skipped) passed. The focused GUI-command PTY test also passed.
+- Cargo package verification reports the existing lockfile's yanked `pin-project-lite v0.2.18` (through target-specific `js-sys` dependencies); packaging succeeds and the lockfile was left unchanged. Cargo Binstall installation and the GitHub release workflow were not exercised end-to-end.

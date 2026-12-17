@@ -46,19 +46,7 @@ impl Tools {
     }
 
     pub fn available(&self, name: &str) -> bool {
-        let Some(path) = self.get(name) else {
-            return false;
-        };
-        let command = path.to_string_lossy();
-        let has_directory = path.is_absolute()
-            || path
-                .parent()
-                .is_some_and(|parent| !parent.as_os_str().is_empty());
-        if has_directory {
-            executable(path)
-        } else {
-            which(&command).is_some()
-        }
+        self.get(name).and_then(resolve_path).is_some()
     }
 
     pub fn mode(&self, name: &str) -> ToolMode {
@@ -67,25 +55,35 @@ impl Tools {
             .and_then(Path::file_name)
             .map(|path| path.to_string_lossy().to_ascii_lowercase())
             .unwrap_or_default();
-        let stem = executable.strip_suffix(".exe").unwrap_or(&executable);
+        let stem = [".exe", ".cmd", ".bat", ".com"]
+            .iter()
+            .find_map(|suffix| executable.strip_suffix(suffix))
+            .unwrap_or(&executable);
         if matches!(
             stem,
             "code"
+                | "code-insiders"
                 | "codium"
+                | "codium-insiders"
+                | "diffuse"
                 | "eog"
                 | "explorer"
                 | "gimp"
                 | "gio"
                 | "kate"
+                | "kdiff3"
                 | "kid3"
+                | "kompare"
                 | "libreoffice"
                 | "meld"
+                | "bcompare"
                 | "mpv"
                 | "notepad"
                 | "notepad++"
                 | "open"
                 | "pinta"
                 | "soffice"
+                | "tkdiff"
                 | "vlc"
                 | "winmerge"
                 | "winmergeu"
@@ -128,6 +126,26 @@ impl Tools {
         candidates(name)
     }
 
+    /// Return installed candidates in configured-first order, deduplicating aliases.
+    pub fn available_candidates(&self, name: &str) -> Vec<PathBuf> {
+        let mut found = Vec::new();
+        if let Some(path) = self.get(name).and_then(resolve_path) {
+            found.push(path);
+        }
+        for candidate in candidates(name) {
+            let Some(path) = which(&candidate) else {
+                continue;
+            };
+            let canonical = path.canonicalize().unwrap_or_else(|_| path.clone());
+            if found.iter().all(|existing| {
+                existing.canonicalize().unwrap_or_else(|_| existing.clone()) != canonical
+            }) {
+                found.push(path);
+            }
+        }
+        found
+    }
+
     pub fn hint(&self, name: &str) -> Option<&'static str> {
         hint(name)
     }
@@ -162,19 +180,59 @@ impl Error for ToolMissing {}
 
 fn candidates_with_editor(name: &str, editor: Option<&str>) -> Vec<String> {
     let values: &[&str] = match name {
-        "diff" => &["meld", "WinMergeU.exe"],
+        "diff" => &[
+            "meld",
+            "kdiff3",
+            "kompare",
+            "diffuse",
+            "tkdiff",
+            "WinMergeU.exe",
+            "WinMerge.exe",
+            "bcompare",
+            "code",
+            "code-insiders",
+            "codium",
+            "codium-insiders",
+        ],
         "editor" => &[editor.filter(|s| !s.is_empty()).unwrap_or("vi")],
-        "image_viewer" if cfg!(windows) => &["mspaint", "start"],
-        "image_viewer" => &["eog", "xdg-open"],
+        "image_viewer" if cfg!(windows) => &["explorer.exe", "mspaint"],
+        "image_viewer" if cfg!(target_os = "macos") => &["open", "qlmanage"],
+        "image_viewer" => &[
+            "xdg-open",
+            "gio",
+            "eog",
+            "feh",
+            "imv",
+            "ristretto",
+            "sxiv",
+            "qview",
+            "display",
+        ],
         "image_editor" => &["gimp", "pinta", "kolourpaint"],
-        "office" | "office_compare" => &["soffice", "libreoffice"],
+        "office" if cfg!(windows) => &["explorer.exe", "soffice", "libreoffice"],
+        "office" if cfg!(target_os = "macos") => &["open", "soffice", "libreoffice"],
+        "office" => &["xdg-open", "gio", "soffice", "libreoffice"],
+        "office_compare" => &["soffice", "libreoffice"],
         "office_text" => &["odt2txt", "pandoc"],
         "keepass" => &["keepassxc-cli"],
         "mp3_editor" => &["kid3", "easytag", "picard", "kid3-cli"],
-        "audio_player" => &["mpv", "vlc", "ffplay", "totem", "xdg-open"],
+        "audio_player" if cfg!(windows) => &["explorer.exe", "vlc", "mpv", "ffplay"],
+        "audio_player" if cfg!(target_os = "macos") => &["open", "vlc", "mpv", "ffplay"],
+        "audio_player" => &[
+            "xdg-open",
+            "gio",
+            "mpv",
+            "vlc",
+            "ffplay",
+            "totem",
+            "audacious",
+            "rhythmbox",
+        ],
         "video_probe" => &["ffprobe"],
         "exiftool" => &["exiftool"],
-        "viewer" => &["xdg-open", "start"],
+        "viewer" if cfg!(windows) => &["explorer.exe"],
+        "viewer" if cfg!(target_os = "macos") => &["open"],
+        "viewer" => &["xdg-open", "gio"],
         "file_manager" if cfg!(windows) => &["explorer.exe"],
         "file_manager" if cfg!(target_os = "macos") => &["open"],
         "file_manager" => &["xdg-open", "gio"],
@@ -183,24 +241,36 @@ fn candidates_with_editor(name: &str, editor: Option<&str>) -> Vec<String> {
     values.iter().map(|value| (*value).to_owned()).collect()
 }
 
+fn resolve_path(path: &Path) -> Option<PathBuf> {
+    let has_directory = path.is_absolute()
+        || path
+            .parent()
+            .is_some_and(|parent| !parent.as_os_str().is_empty());
+    if has_directory {
+        executable(path).then(|| path.to_path_buf())
+    } else {
+        which(&path.to_string_lossy())
+    }
+}
+
 pub fn candidates(name: &str) -> Vec<String> {
     candidates_with_editor(name, env::var("EDITOR").ok().as_deref())
 }
 
 pub fn hint(name: &str) -> Option<&'static str> {
     Some(match name {
-        "diff" => "meld: apt install meld  ·  brew install meld",
+        "diff" => "meld, kdiff3, WinMerge, Beyond Compare, or VS Code",
         "editor" => "set $EDITOR, or override [tools] editor in config",
-        "image_viewer" => "eog: apt install eog  ·  brew install eog",
+        "image_viewer" => "system default opener first, then an installed image viewer",
         "image_editor" => "gimp: apt install gimp  ·  brew install --cask gimp",
-        "office" => "soffice: apt install libreoffice  ·  brew install --cask libreoffice",
+        "office" => "system default opener first; LibreOffice is detected as an alternative",
         "office_text" => "odt2txt: apt install odt2txt  ·  brew install odt2txt  ·  cand: pandoc",
-        "office_compare" => "soffice File>Compare: libreoffice (use for a redline GUI diff)",
+        "office_compare" => "LibreOffice opens both files; use Tools > Compare Document",
         "keepass" => "keepassxc-cli: apt install keepassxc  ·  brew install keepassxc",
         "mp3_editor" => {
             "kid3/easytag: apt install kid3 easytag  ·  brew install --cask kid3 easytag"
         }
-        "audio_player" => "mpv/vlc: apt install mpv vlc  ·  brew install --cask vlc",
+        "audio_player" => "system default opener first, then mpv, VLC, ffplay, or another player",
         "video_probe" => "ffprobe: apt install ffmpeg  ·  brew install ffmpeg",
         "exiftool" => {
             "exiftool -diff: apt install libimage-exiftool-perl  ·  brew install exiftool"
@@ -365,6 +435,32 @@ mod tests {
         assert_eq!(candidates, ["open"]);
         #[cfg(not(any(windows, target_os = "macos")))]
         assert_eq!(candidates, ["xdg-open", "gio"]);
+    }
+
+    #[test]
+    fn default_view_candidates_use_the_system_opener_first() {
+        #[cfg(windows)]
+        let expected = "explorer.exe";
+        #[cfg(target_os = "macos")]
+        let expected = "open";
+        #[cfg(not(any(windows, target_os = "macos")))]
+        let expected = "xdg-open";
+
+        assert_eq!(candidates("audio_player").first().unwrap(), expected);
+        assert_eq!(candidates("image_viewer").first().unwrap(), expected);
+        assert_eq!(candidates("office").first().unwrap(), expected);
+    }
+
+    #[test]
+    fn available_alternatives_keep_the_configured_tool_first() {
+        let configured = env::current_exe().unwrap();
+        let tools = Tools {
+            found: HashMap::from([("diff".into(), configured.clone())]),
+        };
+        assert_eq!(
+            tools.available_candidates("diff").first(),
+            Some(&configured)
+        );
     }
 
     #[test]

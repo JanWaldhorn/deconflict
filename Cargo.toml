@@ -5,6 +5,17 @@ edition = "2021"
 description = "Interactive resolver for conflicted-copy sync files"
 license = "MIT"
 repository = "https://github.com/ptandler/deconflict"
+include = [
+    "/src/**",
+    "/python/src/deconflict/config.example.toml",
+    "/README.md",
+    "/CHANGELOG.md",
+    "/LICENSE",
+]
+
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-{ target }{ binary-ext }"
+pkg-fmt = "bin"
 
 [lib]
 name = "deconflict_core"

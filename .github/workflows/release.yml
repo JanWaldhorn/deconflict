@@ -23,13 +23,13 @@ jobs:
         include:
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
-            asset: deconflict-linux-x86_64
+            asset: deconflict-x86_64-unknown-linux-gnu
           - os: macos-latest
             target: aarch64-apple-darwin
-            asset: deconflict-macos-aarch64
+            asset: deconflict-aarch64-apple-darwin
           - os: windows-latest
             target: x86_64-pc-windows-msvc
-            asset: deconflict-windows-x86_64.exe
+            asset: deconflict-x86_64-pc-windows-msvc.exe
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
