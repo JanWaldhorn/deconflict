@@ -22,9 +22,14 @@ case "$1" in
   *) cargo set-version "$1" ;;
 esac
 
-version="$(cargo pkgid --quiet | sed 's/.*@//')"
+version="$(
+  cargo metadata --no-deps --format-version 1 |
+    python -c 'import json, sys; print(next(p["version"] for p in json.load(sys.stdin)["packages"] if p["name"] == "deconflict"))'
+)"
+echo "> update CHANGELOG for v$version"
 python mise-tasks/release_changelog.py "$version"
 
+echo "> commit and push new version v$version"
 git add Cargo.toml Cargo.lock CHANGELOG.md
 git commit -m "chore: release v$version"
 git tag "v$version"
