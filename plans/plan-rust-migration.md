@@ -420,6 +420,10 @@ Status: Ratatui frontend is implemented on the existing scanner/analysis/resolve
 
 ## Next improvements
 
+### Release/version task
+- The root task uses `cargo set-version` (cargo-edit) for Rust and keeps the existing Keep a Changelog helper. Cargo has no native Keep a Changelog support; the frozen Python package version is not synced.
+- Validation: task syntax, mise task registration, Python version dry-run and whitespace checks passed. `cargo-edit` is not installed locally; the task reports its install command.
+
 Status (2026-12-08): complete.
 
 - [x] Files details show the complete selected filename; long table names preserve their distinctive suffix.

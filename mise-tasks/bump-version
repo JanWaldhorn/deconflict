@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# -ne 1 ]]; then
+  echo "Usage: mise run bump-version <major|minor|patch|VERSION>" >&2
+  exit 2
+fi
+
+if ! cargo set-version --help >/dev/null 2>&1; then
+  echo "Error: cargo set-version is required (install with: cargo install cargo-edit --locked)" >&2
+  exit 1
+fi
+
+if [[ -n "$(git status --porcelain)" ]]; then
+  echo "Error: Uncommitted changes detected. Commit or stash them first."
+  exit 1
+fi
+
+mise run check
+case "$1" in
+  major|minor|patch) cargo set-version --bump "$1" ;;
+  *) cargo set-version "$1" ;;
+esac
+
+version="$(cargo pkgid --quiet | sed 's/.*@//')"
+python mise-tasks/release_changelog.py "$version"
+
+git add Cargo.toml Cargo.lock CHANGELOG.md
+git commit -m "chore: release v$version"
+git tag "v$version"
+git push && git push --tags
