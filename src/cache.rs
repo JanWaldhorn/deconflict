@@ -331,7 +331,7 @@ c.put(Path(sys.argv[2]), 9007199254740993, 1234.125, 'hash-é😀', True)
 c.save()
 "#;
         let status = Command::new("python3")
-            .env("PYTHONPATH", project.join("python/src"))
+            .env("PYTHONPATH", project.join("python/compat"))
             .args(["-c", script])
             .arg(dir.path())
             .arg(&first_path)
@@ -352,7 +352,7 @@ assert c.get(Path(sys.argv[2]), 9007199254740993, 1234.125)['sha'] == 'hash-é�
 assert c.get(Path(sys.argv[3]), 42, 4.5)['sha'] == 'rust-λ'
 "#;
         assert!(Command::new("python3")
-            .env("PYTHONPATH", project.join("python/src"))
+            .env("PYTHONPATH", project.join("python/compat"))
             .args(["-c", check])
             .arg(dir.path())
             .arg(&first_path)

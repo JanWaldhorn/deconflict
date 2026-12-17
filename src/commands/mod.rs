@@ -92,11 +92,8 @@ pub(crate) fn run(mut cli: Cli) -> Result<(), String> {
                 fs::create_dir_all(parent)
                     .map_err(|e| format!("cannot create config directory: {e}"))?;
             }
-            fs::write(
-                &target,
-                include_str!("../../python/src/deconflict/config.example.toml"),
-            )
-            .map_err(|e| format!("cannot write config file {}: {e}", target.display()))?;
+            fs::write(&target, include_str!("../config.example.toml"))
+                .map_err(|e| format!("cannot write config file {}: {e}", target.display()))?;
             println!("wrote config: {}", target.display());
         }
         Commands::Setup => {

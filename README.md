@@ -89,19 +89,18 @@ cargo fmt --all
 cargo clippy --all-targets -- -D warnings
 cargo test --all-targets
 mise run check        # all Rust checks (CI does the same)
-mise run python-check # frozen Python reference tests (non-gating in CI)
 ```
 
-The shared CLI contract can be run against the Rust binary after `cargo build --release`:
+The Python-based CLI contract can be run against the Rust binary after `cargo build --release`:
 
 ```sh
 DECONFLICT_EXECUTABLE="$PWD/target/release/deconflict" \
-  uv run --directory python --extra dev python -m pytest tests/test_executable_contract.py -q
+  uv run --with pytest python -m pytest python/tests/test_executable_contract.py -q
 ```
 
-Publishing is tag-driven. Any `v*` tag creates a GitHub Release with Linux/macOS/Windows binaries (`.github/workflows/release.yml`); prerelease tags such as `v0.3.0-rc.8` become prereleases. Stable tags also publish the crate to crates.io and the frozen Python reference to PyPI (`.github/workflows/publish.yml`). Tags can point at any branch; merging to `main` is not required.
+Publishing is tag-driven. Any `v*` tag creates a GitHub Release with Linux/macOS/Windows binaries (`.github/workflows/release.yml`); prerelease tags such as `v0.3.0-rc.8` become prereleases. Stable tags also publish the crate to crates.io (`.github/workflows/publish.yml`). Tags can point at any branch; merging to `main` is not required.
 
-The Python implementation under `python/` is frozen and used only as a behavioral reference. Do not modify it when implementing Rust features.
+`python/` contains only the executable-contract test harness and the cache-format compatibility reference used by Rust tests.
 
 ## Timing breakdown
 
@@ -114,7 +113,3 @@ Path handling uses `pathlib`-equivalent Rust APIs; external tool defaults are pe
 ## License
 
 MIT
-
-## Thanks
-
-This whole project was generated via opencode and I tried several free models. 🙏

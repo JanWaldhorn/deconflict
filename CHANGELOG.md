@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - TUI details show the exact command when launching a GUI application.
 
+### Removed
+- Retired the frozen Python application and PyPI publishing; kept Python-based Rust CLI contract and cache compatibility tests.
+
 ## [0.3.0-rc.8] - 2026-12-04
 
 ### Added

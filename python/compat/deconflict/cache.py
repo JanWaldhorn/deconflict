@@ -1,4 +1,4 @@
-"""JSON file cache of scan results, keyed by dir set."""
+"""Test-only Python reference for the on-disk cache format."""
 
 from __future__ import annotations
 

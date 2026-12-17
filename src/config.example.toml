@@ -5,7 +5,7 @@
 # Directories scanned recursively when no --dir is given.
 default_dirs = []
 
-# Pattern groups enabled by name (see PATTERNS in patterns.py + custom below).
+# Pattern groups enabled by name (see built-in patterns + custom below).
 enabled_patterns = ["nextcloud", "pacman", "syncthing"]
 
 [general]
@@ -15,7 +15,7 @@ backup_dir = "~/deconflict-backups"
 cache_dir = "~/.cache/deconflict"
 
 [tools]
-# External tools detected at runtime via shutil.which; per-OS defaults apply.
+# External tools are detected at runtime; per-OS defaults apply.
 # Unset/empty = look up the default by name; set explicitly to override.
 # diff = "meld"
 # editor = "nvim"

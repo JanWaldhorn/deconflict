@@ -11,10 +11,6 @@ run = [
     "cargo test --all-targets",
 ]
 
-[tasks.python-check]
-description = "Run the frozen Python reference checks"
-run = "uv run --directory python --extra dev python -m pytest tests -q"
-
 [tasks.build]
 description = "Release build"
 run = "cargo build --release"
