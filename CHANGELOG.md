@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-17
+
 ### Added
 - TUI file details show the complete selected filename; long conflict filenames retain their distinctive ending in the files list.
 - TUI main, files, details and images panes show the selected conflict path in their border titles.
