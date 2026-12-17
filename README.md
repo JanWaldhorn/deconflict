@@ -10,6 +10,8 @@ It's pattern-driven and generic, so custom formats can be added via the config.
 
 It is similar to the `pacdiff` for Arch's pacman package manager. In order to be helpful with other file formats and not just plain text, it supports several viewers, editors, diff tools, and also extracts metadata (images, audio, video) and also shows metadata diffs.
 
+![deconflict screenshot](img/deconflict-screenshot.png)
+
 ## Install
 
 ### With `mise` from crates.io
@@ -91,6 +93,11 @@ cargo test --all-targets
 mise run check        # all Rust checks (CI does the same)
 ```
 
+Version 0.3.0 is a re-write in Rust with focus on scanning speed. I tried to optimize
+for parallel execution of scanning directories and analyzing the conflicting files found
+while the TUI (and interactive CLI as well) is already available.
+
+The previous version was generated in Python, see branch [`releases/python`](https://github.com/ptandler/deconflict/tree/releases/python).
 The Python-based CLI contract can be run against the Rust binary after `cargo build --release`:
 
 ```sh
@@ -104,7 +111,10 @@ Publishing is tag-driven. Any `v*` tag creates a GitHub Release with Linux/macOS
 
 ## Timing breakdown
 
-The final status row reports `discovery`, `analysis`, `waiting` and `total`. All values exclude time explicitly paused by CLI prompts. `discovery` spans scan start to the last discovery event; `analysis` spans the first to the last analysis event; the two windows may overlap. `waiting` is the residual `total - max(discovery, analysis)`: time outside both measured windows, typically interactive decision time in the TUI or other scheduler stalls. It is derived, not a separately measured idle timer.
+The final status row reports `discovery`, `analysis`, `waiting` and `total`. All values exclude time explicitly paused by CLI prompts.
+- `discovery` spans scan start to the last discovery event;
+- `analysis` spans the first to the last analysis event; the two windows may overlap.
+- `waiting` is the residual `total - max(discovery, analysis)`: time outside both measured windows, typically interactive decision time in the TUI or other scheduler stalls. It is derived, not a separately measured idle timer.
 
 ## Windows
 
@@ -113,3 +123,7 @@ Path handling uses `pathlib`-equivalent Rust APIs; external tool defaults are pe
 ## License
 
 MIT
+
+## Thanks
+
+This whole project was generated via opencode and I tried several free models. 🙏
